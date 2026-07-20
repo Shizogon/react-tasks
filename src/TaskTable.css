@@ -1,0 +1,333 @@
+:root {
+    --row-white: #ffffff;
+    --row-gray: #f7f7f7;
+    --row-selected: #fef2c7;
+    --row-active: #fde68f;
+
+    /* Шрифты */
+    --font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+    --font-size: 14px;
+    --font-size-small: 12px;
+
+    /* Цвет текста */
+    --text-color: #333;
+    --text-color-secondary: #757575;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+
+body {
+  font-family: var(--font-family);
+  font-size: var(--font-size);
+  color: var(--text-color);
+}
+
+/* ========================
+   LAYOUT
+   ======================== */
+
+.task-table-wrapper {
+  padding: 16px;
+}
+
+/* ========================
+   TABLE
+   ======================== */
+
+table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  border: none;
+}
+
+thead th {
+  border: none;
+}
+
+tbody tr {
+  border-bottom: none !important;
+  background: #fff;
+}
+
+tbody tr:nth-child(odd) {
+  background: var(--row-white);
+}
+
+tbody tr:nth-child(even) {
+   background: var(--row-gray);
+}
+
+
+tbody tr.row-active {
+  background: var(--row-active) !important;
+  outline: none;
+}
+
+tbody td {
+  padding: 8px 8px;
+  vertical-align: middle;
+  border: none;
+}
+
+.row-selected {
+  background: var(--row-selected) !important;
+}
+
+/* .row-selected:hover {
+  background: #fef2c7 !important;
+} */
+
+/* ========================
+   COLUMNS
+   ======================== */
+
+/* Чекбокс слева */
+.col-check {
+  width: 32px;
+}
+
+.col-time-status {
+  width: 6ch;
+  color: #e05252;
+  font-weight: 600;
+}
+
+.col-desc {
+  width: 100%;
+  min-width: 0;
+  padding-right: 20px;
+}
+
+.col-desc > div {
+  width: 100%;
+  min-width: 0;
+}
+
+.col-type {
+  width: 28ch;
+  white-space: nowrap;
+}
+
+.col-contact {
+  width: 40ch;
+  white-space: nowrap;
+}
+
+.col-client {
+  width: 40ch;
+  white-space: nowrap;
+}
+
+.col-actions-cell {
+  width: 80px;
+  flex-shrink: 0;
+}
+
+/* ========================
+   TASK ITEM
+   ======================== */
+
+.task-type {
+  display: inline-block;
+  padding: 2px 14px;
+  border: 1px solid var(--type-color);
+  background-color: var(--type-bg);
+  border-radius: 10px;
+  line-height: 1.2;
+  
+  font-weight: 500;
+  letter-spacing: 0.7px; 
+}
+
+/* Время задачи */
+.task-time {
+  flex-shrink: 0;
+  margin-right: 8px;
+}
+
+.task-time-soon {
+  color: #d32f2f;
+  font-weight: 700;
+  animation: pulse 1.5s infinite;
+}
+
+/* Контрагент */
+.client-contact {
+  color: var(--text-color-secondary);
+  margin-top: 2px;
+  font-size: var(--font-size-small);
+}
+
+.text-empty {
+  color: var(--text-color-secondary);
+}
+
+/* ========================
+   TEXT CLAMP
+   ======================== */
+
+.desc-clamp {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.line-clamp-1 {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  min-width: 100%;
+}
+
+/* ========================
+   ACTIONS
+   ======================== */
+
+.col-actions {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.btn-call-green {
+  background: #fff;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  padding: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  transition: box-shadow 0.15s;
+}
+
+.btn-call-green:hover {
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+}
+
+.btn-call-green svg {
+  width: 20px;
+  height: 20px;
+}
+
+.btn-present {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  position: relative;
+  top: -2px;
+}
+
+.btn-present:hover {
+  opacity: 0.8;
+}
+
+/* ========================
+   BURGER MENU
+   ======================== */
+
+.btn-burger {
+  background: #fff;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  padding: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  transition: box-shadow 0.15s;
+}
+
+.btn-burger:hover {
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+}
+
+/* Обёртка для позиционирования выпадашки */
+.burger-wrapper {
+  position: relative;
+}
+
+.burger-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 1000;
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  min-width: 140px;
+  overflow: hidden;
+}
+
+.burger-menu.up {
+  top: auto;
+  bottom: 100%;
+}
+
+.burger-menu-item {
+  padding: 8px 16px;
+  cursor: pointer;
+  color: #333;
+  white-space: nowrap;
+}
+
+.burger-menu-item:hover {
+  background: #f0f4ff;
+  color: #1a56db;
+}
+
+/* ========================
+   CONTEXT MENU
+   ======================== */
+
+.context-menu {
+  position: fixed;
+  z-index: 1000;
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  min-width: 140px;
+  overflow: hidden;
+}
+
+.context-menu-item {
+  padding: 8px 16px;
+  cursor: pointer;
+  color: #333;
+}
+
+.context-menu-item:hover {
+  background: #f0f4ff;
+  color: #1a56db;
+}
