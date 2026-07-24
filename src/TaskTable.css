@@ -1,17 +1,17 @@
 :root {
-    --row-white: #ffffff;
-    --row-gray: #f7f7f7;
-    --row-selected: #fef2c7;
-    --row-active: #fde68f;
+  --row-white: #ffffff;
+  --row-gray: #f7f7f7;
+  --row-selected: #fef2c7;
+  --row-active: #fde68f;
 
-    /* Шрифты */
-    --font-family: "Segoe UI", Tahoma, Arial, sans-serif;
-    --font-size: 14px;
-    --font-size-small: 12px;
+  /* Шрифты */
+  --font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+  --font-size: 14px;
+  --font-size-small: 12px;
 
-    /* Цвет текста */
-    --text-color: #333;
-    --text-color-secondary: #757575;
+  /* Цвет текста */
+  --text-color: #333;
+  --text-color-secondary: #757575;
 }
 
 * {
@@ -47,10 +47,6 @@ table {
   border: none;
 }
 
-thead th {
-  border: none;
-}
-
 tbody tr {
   border-bottom: none !important;
   background: #fff;
@@ -61,7 +57,7 @@ tbody tr:nth-child(odd) {
 }
 
 tbody tr:nth-child(even) {
-   background: var(--row-gray);
+  background: var(--row-gray);
 }
 
 
@@ -105,7 +101,7 @@ tbody td {
   padding-right: 20px;
 }
 
-.col-desc > div {
+.col-desc>div {
   width: 100%;
   min-width: 0;
 }
@@ -116,12 +112,12 @@ tbody td {
 }
 
 .col-contact {
-  width: 40ch;
+  width: 35ch;
   white-space: nowrap;
 }
 
 .col-client {
-  width: 40ch;
+  width: 35ch;
   white-space: nowrap;
 }
 
@@ -136,26 +132,21 @@ tbody td {
 
 .task-type {
   display: inline-block;
-  padding: 2px 14px;
+  line-height: 16px;
+  padding: 2px 13px;          /* -1px компенсирует бордер */
   border: 1px solid var(--type-color);
-  background-color: var(--type-bg);
   border-radius: 10px;
-  line-height: 1.2;
-  
+  background-color: var(--type-bg);
+  background-clip: padding-box; /* фон не подтекает под бордер */
   font-weight: 500;
-  letter-spacing: 0.7px; 
+  letter-spacing: 1px;
+  white-space: nowrap;
 }
 
 /* Время задачи */
 .task-time {
   flex-shrink: 0;
   margin-right: 8px;
-}
-
-.task-time-soon {
-  color: #d32f2f;
-  font-weight: 700;
-  animation: pulse 1.5s infinite;
 }
 
 /* Контрагент */

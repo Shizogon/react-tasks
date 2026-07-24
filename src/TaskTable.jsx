@@ -1,5 +1,8 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback, memo } from "react";
 import "./TaskTable.css";
+
+const CONTEXT_MENU_WIDTH = 160;  // чуть больше min-width из CSS (140px) с запасом
+const CONTEXT_MENU_ITEM_HEIGHT = 36; // примерная высота одного пункта с паддингами
 
 const parse1CDate = (str) => {
   if (!str) return null;
@@ -12,28 +15,240 @@ const parse1CDate = (str) => {
   );
 };
 
+const specialDescriptionTypes = [
+  "продажа безлимита",
+  "продление",
+];
+
+const hasSpecialDescription = (task) => {
+  const type = (task.type || "").toLowerCase();
+  return specialDescriptionTypes.some((t) => type.includes(t));
+};
+
+const formatPhoneNumber = (phone) => {
+  if (!phone) return "";
+  const cleaned = String(phone).replace(/\D/g, "");
+  if (cleaned.length === 11) {
+    const normalized = "8" + cleaned.substring(1);
+    return normalized.replace(/^(\d)(\d{3})(\d{3})(\d{2})(\d{2})$/, "$1 $2 $3-$4-$5");
+  }
+  return cleaned;
+};
+
+const TaskRow = memo(function TaskRow({
+  task,
+  isIncoming,
+  isCurrentIncoming,
+  descriptionTitle,
+  descriptionTime,
+  descriptionDesc,
+  isSelected,
+  isActive,
+  isMenuOpen,
+  menuOpenUp,
+  onSelectRow,
+  onOpenTask,
+  onAccept,
+  onOpenClient,
+  onCall,
+  onPresent,
+  onBurgerToggle,
+  onPostpone,
+  onNdz,
+}) {
+  return (
+    <tr
+      className={`
+          ${isSelected ? "row-selected" : ""}
+          ${isActive ? "row-active" : ""}
+      `}
+      onClick={() => onSelectRow(task.id)}
+      onDoubleClick={() => onOpenTask(task.id)}
+      onMouseDown={(ev) => { if (ev.detail >= 2) ev.preventDefault(); }}
+    >
+      <td className="col-check">
+        {!isCurrentIncoming && (
+          <input
+            type="checkbox"
+            onChange={(ev) => {
+              const checkbox = ev.target;
+              if (checkbox.checked) {
+                onAccept(task.id)
+                  .then(() => { checkbox.checked = false; })
+                  .catch(() => { checkbox.checked = false; });
+              }
+            }}
+          />
+        )}
+      </td>
+
+      <td className="col-type">
+        <span
+          className="task-type"
+          style={{
+            "--type-color": task.color ? `#${task.color}` : "#999",
+            "--type-bg": task.color ? `#${task.color}1A` : "#99999940"
+          }}
+        >
+          {task.type}
+        </span>
+      </td>
+
+      <td
+        className="col-client"
+        data-copy-type="client"
+        data-id={task.id}
+        onDoubleClick={(ev) => {
+          ev.stopPropagation();
+          onOpenClient(task.id);
+        }}
+      >
+        <div className={`line-clamp-1 ${task.client ? "" : "text-empty"}`}>
+          {task.client || "Не указано"}
+        </div>
+      </td>
+
+      <td
+        className="col-contact"
+        data-copy-type="contact"
+        data-id={task.id}
+        title={`${formatPhoneNumber(task.phonenumber)} ${task.contact || ""}`.trim()}
+      >
+        {(task.contact || task.phonenumber) ? (
+          <>
+            <div className="line-clamp-1">
+              {formatPhoneNumber(task.phonenumber)}
+              {task.phonenumber && task.contact ? " " : ""}
+              {task.contact}
+            </div>
+            {task.position && (
+              <div className="client-contact line-clamp-1">{task.position}</div>
+            )}
+          </>
+        ) : (
+          <div className="line-clamp-1 text-empty">Не указано</div>
+        )}
+      </td>
+
+      <td
+        className="col-desc"
+        data-copy-type="desc"
+        data-id={task.id}
+        title={descriptionTitle}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+          {task.showPresent && (
+            <button
+              className="btn-present"
+              title="Передать ответственному"
+              onClick={() => onPresent(task.id)}
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+                <rect x="4" y="16" width="24" height="14" rx="2" fill="#FFA000" />
+                <rect x="6" y="16" width="3" height="14" fill="#FFB300" />
+                <rect x="11" y="16" width="3" height="14" fill="#FFB300" />
+                <rect x="18" y="16" width="3" height="14" fill="#FFB300" />
+                <rect x="23" y="16" width="3" height="14" fill="#FFB300" />
+                <rect x="14" y="16" width="4" height="14" fill="#C62828" />
+                <rect x="3" y="13" width="26" height="4" rx="1" fill="#FFB300" />
+                <rect x="14" y="13" width="4" height="4" fill="#B71C1C" />
+                <path d="M14 13 C13 9 9 8 9 10 C9 12 12 13 14 13Z" fill="#E53935" />
+                <path d="M14 13 C13 9 11 8 11 10 C11 12 13 13 14 13Z" fill="#C62828" />
+                <path d="M18 13 C19 9 23 8 23 10 C23 12 20 13 18 13Z" fill="#E53935" />
+                <path d="M18 13 C19 9 21 8 21 10 C21 12 19 13 18 13Z" fill="#C62828" />
+                <ellipse cx="16" cy="13" rx="2.3" ry="1.8" fill="#B71C1C" />
+                <ellipse cx="16" cy="13" rx="1.2" ry="1" fill="#C62828" />
+              </svg>
+            </button>
+          )}
+
+          {descriptionTime && (
+            <span className="task-time">{descriptionTime}</span>
+          )}
+
+          {descriptionDesc && (
+            <span className="desc-clamp">{descriptionDesc}</span>
+          )}
+        </div>
+      </td>
+
+      <td className="col-actions-cell">
+        <div className="col-actions">
+          {!isCurrentIncoming && task.phonenumber && (
+            <button
+              className="btn-call-green"
+              title="Позвонить"
+              onClick={() => onCall(task.id)}
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 32 32">
+                <circle cx="16" cy="16" r="15" fill="#4caf50" />
+                <g transform="translate(4, 4)">
+                  <path
+                    fill="white"
+                    d="M16.552 22.133c-1.44-.053-5.521-.617-9.795-4.89-4.273-4.274-4.836-8.354-4.89-9.795-.08-2.196 1.602-4.329 3.545-5.162a1.47 1.47 0 0 1 1.445.159c1.6 1.166 2.704 2.93 3.652 4.317a1.504 1.504 0 0 1-.256 1.986l-1.951 1.449a.48.48 0 0 0-.142.616c.442.803 1.228 1.999 2.128 2.899.901.9 2.153 1.738 3.012 2.23a.483.483 0 0 0 .644-.162l1.27-1.933a1.503 1.503 0 0 1 2.056-.332c1.407.974 3.049 2.059 4.251 3.598a1.47 1.47 0 0 1 .189 1.485c-.837 1.953-2.955 3.616-5.158 3.535"
+                  />
+                </g>
+              </svg>
+            </button>
+          )}
+
+          {!isIncoming && (
+            <div className="burger-wrapper">
+              <button
+                className="btn-burger"
+                title="Действия"
+                onClick={(ev) => {
+                  ev.stopPropagation();
+                  const rect = ev.currentTarget.getBoundingClientRect();
+                  const itemsCount = 1 + (task.phonenumber ? 1 : 0);
+                  const menuHeight = itemsCount * CONTEXT_MENU_ITEM_HEIGHT;
+                  const spaceBelow = window.innerHeight - rect.bottom;
+                  onBurgerToggle(task.id, spaceBelow < menuHeight);
+                }}
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="#555">
+                  <circle cx="12" cy="5" r="2" />
+                  <circle cx="12" cy="12" r="2" />
+                  <circle cx="12" cy="19" r="2" />
+                </svg>
+              </button>
+
+              {isMenuOpen && (
+                <div
+                  className={`burger-menu ${menuOpenUp ? "up" : ""}`}
+                  onClick={(ev) => ev.stopPropagation()}
+                >
+                  <div className="burger-menu-item" onClick={() => onPostpone(task.id)}>
+                    Отложить
+                  </div>
+                  {task.phonenumber && (
+                    <div className="burger-menu-item" onClick={() => onNdz(task.id)}>
+                      НДЗ
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </td>
+    </tr>
+  );
+});
+
 const TaskTable = () => {
   const [data, setData] = useState([]);
-  const [contextMenu, setContextMenu] = useState(null); // null = скрыто, { x, y } = показать меню
+  const [contextMenu, setContextMenu] = useState(null);
   const [selectedRow, setSelectedRow] = useState(null);
-  const [activeRow, setActiveRow] = useState(null); //выделение для строк при принятии
+  const [activeRow, setActiveRow] = useState(null);
   const [openMenuId, setOpenMenuId] = useState(null);
   const [now, setNow] = useState(new Date());
   const [employeeOffsetMs, setEmployeeOffsetMs] = useState(0);
+  const [copyData, setCopyData] = useState(null);
 
   const [menuPosition, setMenuPosition] = useState({
     openUp: false
   });
-
-  const specialDescriptionTypes = [
-    "продажа безлимита",
-    "продление",
-  ];
-
-  const hasSpecialDescription = (task) => {
-    const type = (task.type || "").toLowerCase();
-    return specialDescriptionTypes.some((t) => type.includes(t));
-  };
 
   const getEmployeeNow = () =>
     new Date(Date.now() + employeeOffsetMs);
@@ -55,15 +270,7 @@ const TaskTable = () => {
     });
   };
 
-  const getTaskDate = (rawTime) => {
-    if (!rawTime) return null;
-
-    const [datePart, timePart] = rawTime.split(" ");
-    const [day, month, year] = datePart.split(".");
-    const [hours, minutes, seconds] = timePart.split(":");
-
-    return new Date(year, month - 1, day, hours, minutes, seconds);
-  };
+  const getTaskDate = (rawTime) => parse1CDate(rawTime);
 
   const isSoonTask = (task, now) => {
     if (hasSpecialDescription(task)) {
@@ -112,14 +319,9 @@ const TaskTable = () => {
   }, [data, now]);
 
   useEffect(() => {
-    const update = () => {
-      setNow(getEmployeeNow());
-    };
-
+    const update = () => setNow(getEmployeeNow());
     update();
-
-    const timer = setInterval(update, 1000);
-
+    const timer = setInterval(update, 30000); // 30 сек
     return () => clearInterval(timer);
   }, [employeeOffsetMs]);
 
@@ -131,11 +333,29 @@ const TaskTable = () => {
   useEffect(() => {
     const handleContextMenu = (e) => {
       e.preventDefault();
-      setContextMenu({ x: e.clientX, y: e.clientY });
+
+      const cell = e.target.closest("[data-copy-type]");
+      const willHaveCopyItem = Boolean(cell);
+
+      if (cell) {
+        setCopyData({ type: cell.dataset.copyType, id: Number(cell.dataset.id) });
+      } else {
+        setCopyData(null);
+      }
+
+      const itemsCount = 1 + (willHaveCopyItem ? 1 : 0);
+      const menuHeight = itemsCount * CONTEXT_MENU_ITEM_HEIGHT;
+
+      const x = Math.min(e.clientX, window.innerWidth - CONTEXT_MENU_WIDTH);
+      const y = Math.min(e.clientY, window.innerHeight - menuHeight);
+
+      setContextMenu({ x: Math.max(0, x), y: Math.max(0, y) });
     };
 
     document.addEventListener("contextmenu", handleContextMenu);
-    return () => document.removeEventListener("contextmenu", handleContextMenu);
+
+    return () =>
+      document.removeEventListener("contextmenu", handleContextMenu);
   }, []);
 
   // Закрываем контекстное меню при клике в любом месте страницы
@@ -170,31 +390,115 @@ const TaskTable = () => {
     return () => observer.disconnect();
   }, []);
 
-  // Действие с промисом
-  const doAction = (action, id) => {
+  const doAction = useCallback((action, id) => {
     setActiveRow(id);
     return window.V8Proxy.fetch("TaskAction", { action, id })
-      .then((res) => {
+      .catch((err) => {
+        console.error(`TaskAction "${action}" failed for id=${id}:`, err);
+        throw err;
+      })
+      .finally(() => {
         setActiveRow(null);
-        return res;
       });
-  };
+  }, []);
 
-  const formatPhoneNumber = (phone) => {
-    if (!phone) return "";
+  const handleSelectRow = useCallback((id) => {
+    setSelectedRow(id);
+  }, []);
 
-    const cleaned = String(phone).replace(/\D/g, ""); // Оставляем только цифры
+  const handleOpenTask = useCallback((id) => {
+    doAction("openTask", id)
+      .then((res) => {
+        const updated = res.json();
+        if (updated) {
+          setData((prev) =>
+            prev.map((row) => (row.id === updated.id ? { ...row, ...updated } : row))
+          );
+        }
+      })
+      .catch(() => { });
+  }, [doAction]);
 
-    // Если цифр ровно 11
-    if (cleaned.length === 11) {
-      // Меняем первую цифру (7 или 8) строго на "8"
-      const normalized = "8" + cleaned.substring(1);
-      // Форматируем маску:
-      return normalized.replace(/^(\d)(\d{3})(\d{3})(\d{2})(\d{2})$/, "$1 $2 $3-$4-$5");
+  const handleAccept = useCallback((id) => {
+    return doAction("openAccept", id);
+  }, [doAction]);
+
+  const handleOpenClient = useCallback((id) => {
+    doAction("openClient", id)
+      .then((res) => {
+        const updated = res.json();
+        if (updated && typeof updated === "object" && updated.id !== undefined) {
+          setData((prev) =>
+            prev.map((row) => (row.id === updated.id ? { ...row, ...updated } : row))
+          );
+        }
+      })
+      .catch(() => { });
+  }, [doAction]);
+
+  const handleCall = useCallback((id) => {
+    doAction("call", id).catch(() => { });
+  }, [doAction]);
+
+  const handlePresent = useCallback((id) => {
+    doAction("present", id).catch(() => { });
+  }, [doAction]);
+
+  const handlePostpone = useCallback((id) => {
+    doAction("postpone", id).catch(() => { });
+    setOpenMenuId(null);
+  }, [doAction]);
+
+  const handleNdz = useCallback((id) => {
+    doAction("ndz", id).catch(() => { });
+    setOpenMenuId(null);
+  }, [doAction]);
+
+  const handleBurgerToggle = useCallback((id, openUp) => {
+    setMenuPosition({ openUp });
+    setOpenMenuId((prev) => (prev === id ? null : id));
+  }, []);
+
+  const copySelectedText = async () => {
+    if (!copyData) return;
+
+    const row = data.find((t) => t.id === copyData.id);
+
+    if (!row) return;
+
+    let text = "";
+
+    switch (copyData.type) {
+      case "client":
+        text = row.client || "";
+        break;
+
+      case "contact":
+        text =
+          `${formatPhoneNumber(row.phonenumber)}${row.phonenumber && row.contact ? " " : ""
+          }${row.contact || ""}`;
+        break;
+
+      case "desc":
+        text = row.desc || "";
+        break;
+
+      default:
+        return;
     }
 
-    // Если номер неполный или международный (длина не 11), возвращаем как есть
-    return cleaned;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand("copy");
+      document.body.removeChild(textarea);
+    }
+
+    setContextMenu(null);
   };
 
   const formatDateTime = (date) => {
@@ -230,11 +534,7 @@ const TaskTable = () => {
   const formatRelativeTime = (rawTime, now, type) => {
     if (!rawTime) return null;
 
-    // Парсим "dd.mm.yyyy hh:mm:ss"
-    const [datePart, timePart] = rawTime.split(" ");
-    const [day, month, year] = datePart.split(".");
-    const [hours, minutes, seconds] = timePart.split(":");
-    const date = new Date(year, month - 1, day, hours, minutes, seconds);
+    const date = parse1CDate(rawTime);
     const lowerType = (type || "").toLowerCase();
     const isAgreement = lowerType.includes("договоренность");
     const isSpecialDescription = specialDescriptionTypes.some((t) =>
@@ -340,210 +640,62 @@ const TaskTable = () => {
 
   };
 
+  const getDescription = (task) => {
+    const time = task.rawTime
+      ? formatRelativeTime(task.rawTime, now, task.type)
+      : "";
+
+    if (hasSpecialDescription(task)) {
+      return {
+        title: `${task.desc}. ${time}`,
+        time: null,
+        desc: `${task.desc}. ${time}`,
+      };
+    }
+
+    return {
+      title: `${time ? time + " " : ""}${task.desc || ""}`,
+      time,
+      desc: task.desc || "",
+    };
+  };
+
   return (
     <div
       className="task-table-wrapper"
-    //onContextMenu={handleContextMenu}
     >
       {/* <div className="task-table-title">Список моих задач</div> */}
 
       <table>
-        <thead>
-        </thead>
         <tbody>
-          {sortedData.map((e) => {
-            const isIncoming = (e.type || "").toLowerCase().includes("входящий");
-            const isCurrentIncoming = isIncoming && e.id === -1;
+          {sortedData.map((task) => {
+            const isIncoming = (task.type || "").toLowerCase().includes("входящий");
+            const isCurrentIncoming = isIncoming && task.id === -1;
+            const description = getDescription(task);
+
             return (
-              <tr
-                className={`
-                    ${selectedRow === e.id ? "row-selected" : ""}
-                    ${activeRow === e.id ? "row-active" : ""}
-                `}
-                onClick={() => setSelectedRow(e.id)}
-                //onDoubleClick={() => doAction("openTask", e.id)}
-                onDoubleClick={() => {
-                  doAction("openTask", e.id).then((res) => {
-                    const updated = res.json();
-                    if (updated) {
-                      setData((prev) =>
-                        prev.map((row) => {
-                          return row.id === updated.id ? { ...row, ...updated } : row;
-                        })
-                      );
-                    }
-                  });
-                }}
-                onMouseDown={(ev) => { if (ev.detail >= 2) ev.preventDefault(); }}
-              >
-                <td className="col-check">
-                  {!isCurrentIncoming && (
-                    <input
-                      type="checkbox"
-                      onChange={(ev) => {
-                        const checkbox = ev.target;
-                        if (checkbox.checked) {
-                          doAction("openAccept", e.id).then((res) => {
-                            if (!res.json().accepted) {
-                              checkbox.checked = false;
-                            } else {
-                              checkbox.checked = false;
-                            }
-                          });
-                        }
-                      }}
-                    />
-                  )}
-                </td>
-                <td className="col-type">
-                  <span
-                    className="task-type"
-                    style={{
-                      "--type-color": e.color ? `#${e.color}` : "#999",
-                      "--type-bg": e.color ? `#${e.color}1A` : "#99999940"
-                    }}
-                  >
-                    {e.type}
-                  </span>
-                </td>
-                <td className="col-client"
-                  onDoubleClick={(ev) => {
-                    ev.stopPropagation();
-                    doAction("openClient", e.id).then((res) => {
-                      const updated = res.json();
-                      if (updated && typeof updated === "object" && updated.id !== undefined) {
-                        setData((prev) =>
-                          prev.map((row) => row.id === updated.id ? { ...row, ...updated } : row)
-                        );
-                      }
-                    });
-                  }}>
-                  <div className={`line-clamp-1 ${e.client ? "" : "text-empty"}`}>
-                    {e.client || "Не указано"}
-                  </div>
-                </td>
-                <td className="col-contact" title={`${formatPhoneNumber(e.phonenumber)} ${e.contact || ""}`.trim()}>
-                  {(e.contact || e.phonenumber) ? (
-                    <>
-                      <div className="line-clamp-1">
-                        {formatPhoneNumber(e.phonenumber)}
-                        {e.phonenumber && e.contact ? " " : ""}
-                        {e.contact}
-                      </div>
-                      {e.position && (
-                        <div className="client-contact line-clamp-1">{e.position}</div>
-                      )}
-                    </>
-                  ) : (
-                    <div className="line-clamp-1 text-empty">Не указано</div>
-                  )}
-                </td>
-                <td className="col-desc">
-                  <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                    {e.showPresent && (
-                      <button
-                        className="btn-present"
-                        title="Передать ответственному"
-                        onClick={() => doAction("present", e.id)}
-                      >
-                        <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
-                          <rect x="4" y="16" width="24" height="14" rx="2" fill="#FFA000" />
-                          <rect x="6" y="16" width="3" height="14" fill="#FFB300" />
-                          <rect x="11" y="16" width="3" height="14" fill="#FFB300" />
-                          <rect x="18" y="16" width="3" height="14" fill="#FFB300" />
-                          <rect x="23" y="16" width="3" height="14" fill="#FFB300" />
-                          <rect x="14" y="16" width="4" height="14" fill="#C62828" />
-                          <rect x="3" y="13" width="26" height="4" rx="1" fill="#FFB300" />
-                          <rect x="14" y="13" width="4" height="4" fill="#B71C1C" />
-                          <path d="M14 13 C13 9 9 8 9 10 C9 12 12 13 14 13Z" fill="#E53935" />
-                          <path d="M14 13 C13 9 11 8 11 10 C11 12 13 13 14 13Z" fill="#C62828" />
-                          <path d="M18 13 C19 9 23 8 23 10 C23 12 20 13 18 13Z" fill="#E53935" />
-                          <path d="M18 13 C19 9 21 8 21 10 C21 12 19 13 18 13Z" fill="#C62828" />
-                          <ellipse cx="16" cy="13" rx="2.3" ry="1.8" fill="#B71C1C" />
-                          <ellipse cx="16" cy="13" rx="1.2" ry="1" fill="#C62828" />
-                        </svg>
-                      </button>
-                    )}
-                    {hasSpecialDescription(e) ? (
-                      <span className="desc-clamp">
-                        {e.desc}. {formatRelativeTime(e.rawTime, now, e.type)}
-                      </span>
-                    ) : (
-                      <>
-                        {e.rawTime && (
-                          <span className="task-time">
-                            {formatRelativeTime(e.rawTime, now, e.type)}
-                          </span>
-                        )}
-                        {e.desc && (
-                          <span className="desc-clamp">{e.desc}</span>
-                        )}
-                      </>
-                    )}
-                  </div>
-                </td>
-                <td className="col-actions-cell">
-                  <div className="col-actions">
-                    {!isCurrentIncoming && e.phonenumber && (
-                      <button
-                        className="btn-call-green"
-                        title="Позвонить"
-                        onClick={() => doAction("call", e.id)}
-                      >
-                        <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 32 32">
-                          <circle cx="16" cy="16" r="15" fill="#4caf50" />
-                          <g transform="translate(4, 4)">
-                            <path fill="white"
-                              d="M16.552 22.133c-1.44-.053-5.521-.617-9.795-4.89-4.273-4.274-4.836-8.354-4.89-9.795-.08-2.196 1.602-4.329 3.545-5.162a1.47 1.47 0 0 1 1.445.159c1.6 1.166 2.704 2.93 3.652 4.317a1.504 1.504 0 0 1-.256 1.986l-1.951 1.449a.48.48 0 0 0-.142.616c.442.803 1.228 1.999 2.128 2.899.901.9 2.153 1.738 3.012 2.23a.483.483 0 0 0 .644-.162l1.27-1.933a1.503 1.503 0 0 1 2.056-.332c1.407.974 3.049 2.059 4.251 3.598a1.47 1.47 0 0 1 .189 1.485c-.837 1.953-2.955 3.616-5.158 3.535" />
-                          </g>
-                        </svg>
-                      </button>
-                    )}
-                    {!isIncoming && (
-                      <div className="burger-wrapper">
-                        <button
-                          className="btn-burger"
-                          title="Действия"
-                          onClick={(ev) => {
-                            ev.stopPropagation();
-
-                            const rect = ev.currentTarget.getBoundingClientRect();
-                            const menuHeight = 80; // примерная высота меню
-                            const spaceBelow = window.innerHeight - rect.bottom;
-                            setMenuPosition({
-                              openUp: spaceBelow < menuHeight
-                            });
-
-                            setOpenMenuId(openMenuId === e.id ? null : e.id);
-                          }}
-                        >
-                          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="#555">
-                            <circle cx="12" cy="5" r="2" />
-                            <circle cx="12" cy="12" r="2" />
-                            <circle cx="12" cy="19" r="2" />
-                          </svg>
-                        </button>
-
-                        {openMenuId === e.id && (
-                          <div
-                            className={`burger-menu ${menuPosition.openUp ? "up" : ""}`}
-                            onClick={(ev) => ev.stopPropagation()}
-                          >
-                            <div className="burger-menu-item" onClick={() => { doAction("postpone", e.id); setOpenMenuId(null); }}>
-                              Отложить
-                            </div>
-                            {e.phonenumber && (
-                              <div className="burger-menu-item" onClick={() => { doAction("ndz", e.id); setOpenMenuId(null); }}>
-                                НДЗ
-                              </div>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </td>
-              </tr>
+              <TaskRow
+                key={task.id}
+                task={task}
+                isIncoming={isIncoming}
+                isCurrentIncoming={isCurrentIncoming}
+                descriptionTitle={description.title}
+                descriptionTime={description.time}
+                descriptionDesc={description.desc}
+                isSelected={selectedRow === task.id}
+                isActive={activeRow === task.id}
+                isMenuOpen={openMenuId === task.id}
+                menuOpenUp={menuPosition.openUp}
+                onSelectRow={handleSelectRow}
+                onOpenTask={handleOpenTask}
+                onAccept={handleAccept}
+                onOpenClient={handleOpenClient}
+                onCall={handleCall}
+                onPresent={handlePresent}
+                onBurgerToggle={handleBurgerToggle}
+                onPostpone={handlePostpone}
+                onNdz={handleNdz}
+              />
             );
           })}
         </tbody>
@@ -564,6 +716,14 @@ const TaskTable = () => {
           >
             Обновить
           </div>
+          {copyData && (
+            <div
+              className="context-menu-item"
+              onClick={copySelectedText}
+            >
+              Скопировать
+            </div>
+          )}
         </div>
       )}
     </div>
