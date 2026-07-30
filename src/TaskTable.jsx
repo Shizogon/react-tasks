@@ -330,12 +330,46 @@ const TaskTable = () => {
     fetchTasks();
   }, []);
 
+  // useEffect(() => {
+  //   const handleContextMenu = (e) => {
+  //     e.preventDefault();
+
+  //     const cell = e.target.closest("[data-copy-type]");
+  //     const willHaveCopyItem = Boolean(cell);
+
+  //     if (cell) {
+  //       setCopyData({ type: cell.dataset.copyType, id: Number(cell.dataset.id) });
+  //     } else {
+  //       setCopyData(null);
+  //     }
+
+  //     const itemsCount = 1 + (willHaveCopyItem ? 1 : 0);
+  //     const menuHeight = itemsCount * CONTEXT_MENU_ITEM_HEIGHT;
+
+  //     const x = Math.min(e.clientX, window.innerWidth - CONTEXT_MENU_WIDTH);
+  //     const y = Math.min(e.clientY, window.innerHeight - menuHeight);
+
+  //     setContextMenu({ x: Math.max(0, x), y: Math.max(0, y) });
+  //   };
+
+  //   document.addEventListener("contextmenu", handleContextMenu);
+
+  //   return () =>
+  //     document.removeEventListener("contextmenu", handleContextMenu);
+  // }, []);
+
   useEffect(() => {
-    const handleContextMenu = (e) => {
+    let lastHandledAt = 0;
+
+    const openMenu = (e) => {
+      if (e.button !== 2) return;                 // только правая кнопка
+      if (e.timeStamp - lastHandledAt < 250) return; // один физический клик мог прийти дважды
+      lastHandledAt = e.timeStamp;
+
       e.preventDefault();
 
-      const cell = e.target.closest("[data-copy-type]");
-      const willHaveCopyItem = Boolean(cell);
+      const target = e.target instanceof Element ? e.target : null;
+      const cell = target ? target.closest("[data-copy-type]") : null;
 
       if (cell) {
         setCopyData({ type: cell.dataset.copyType, id: Number(cell.dataset.id) });
@@ -343,19 +377,27 @@ const TaskTable = () => {
         setCopyData(null);
       }
 
-      const itemsCount = 1 + (willHaveCopyItem ? 1 : 0);
+      const itemsCount = 1 + (cell ? 1 : 0);
       const menuHeight = itemsCount * CONTEXT_MENU_ITEM_HEIGHT;
-
       const x = Math.min(e.clientX, window.innerWidth - CONTEXT_MENU_WIDTH);
       const y = Math.min(e.clientY, window.innerHeight - menuHeight);
 
       setContextMenu({ x: Math.max(0, x), y: Math.max(0, y) });
     };
 
-    document.addEventListener("contextmenu", handleContextMenu);
+    // если contextmenu всё-таки долетит (тонкий клиент) — гасим нативное меню,
+    // своё уже открыто по pointerdown/mousedown
+    const suppressNative = (e) => e.preventDefault();
 
-    return () =>
-      document.removeEventListener("contextmenu", handleContextMenu);
+    document.addEventListener("pointerdown", openMenu, true);
+    document.addEventListener("mousedown", openMenu, true);
+    document.addEventListener("contextmenu", suppressNative, true);
+
+    return () => {
+      document.removeEventListener("pointerdown", openMenu, true);
+      document.removeEventListener("mousedown", openMenu, true);
+      document.removeEventListener("contextmenu", suppressNative, true);
+    };
   }, []);
 
   // Закрываем контекстное меню при клике в любом месте страницы
