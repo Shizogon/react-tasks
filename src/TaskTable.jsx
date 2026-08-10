@@ -330,34 +330,6 @@ const TaskTable = () => {
     fetchTasks();
   }, []);
 
-  // useEffect(() => {
-  //   const handleContextMenu = (e) => {
-  //     e.preventDefault();
-
-  //     const cell = e.target.closest("[data-copy-type]");
-  //     const willHaveCopyItem = Boolean(cell);
-
-  //     if (cell) {
-  //       setCopyData({ type: cell.dataset.copyType, id: Number(cell.dataset.id) });
-  //     } else {
-  //       setCopyData(null);
-  //     }
-
-  //     const itemsCount = 1 + (willHaveCopyItem ? 1 : 0);
-  //     const menuHeight = itemsCount * CONTEXT_MENU_ITEM_HEIGHT;
-
-  //     const x = Math.min(e.clientX, window.innerWidth - CONTEXT_MENU_WIDTH);
-  //     const y = Math.min(e.clientY, window.innerHeight - menuHeight);
-
-  //     setContextMenu({ x: Math.max(0, x), y: Math.max(0, y) });
-  //   };
-
-  //   document.addEventListener("contextmenu", handleContextMenu);
-
-  //   return () =>
-  //     document.removeEventListener("contextmenu", handleContextMenu);
-  // }, []);
-
   useEffect(() => {
     let lastHandledAt = 0;
 
