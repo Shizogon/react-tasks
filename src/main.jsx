@@ -1,73 +1,65 @@
-import React from 'react';
-import ReactDOM from 'react-dom/client';
-import TaskTable from './TaskTable';
+import React from 'react'
+import { createRoot } from 'react-dom/client'
+import Desk from './desk/Desk.jsx'
 
-// Создаём кнопки для связи с 1С
-const requestBtn  = document.createElement('button');
-const responseBtn = document.createElement('button');
-const inboxBtn    = document.createElement('button');
+// В dev-сервере мост не нужен: транспорт сам уйдёт на моки.
+// В сборке — ставим V8Proxy, и моки отключаются автоматически.
+if (!import.meta.env.DEV) {
+  installV8Proxy()
+}
 
-requestBtn.id  = 'V8WebAppEventRequestForwarder';
-responseBtn.id = 'V8WebAppEventResponseForwarder';
-inboxBtn.id    = 'V8WebAppInboxForwarder';
+createRoot(document.getElementById('root')).render(
+  <React.StrictMode>
+    <Desk />
+  </React.StrictMode>,
+)
 
-requestBtn.style.display  = 'none';
-responseBtn.style.display = 'none';
-inboxBtn.style.display    = 'none';
-
-document.body.appendChild(requestBtn);
-document.body.appendChild(responseBtn);
-document.body.appendChild(inboxBtn);
-
-window.V8Proxy = {
-  fetch: function(eventName, value) {
-    var uuid = String(Math.floor(Math.random() * 1e6));
-    var type = 'undefined';
-    switch (typeof value) {
-      case 'string':  type = 'string'; break;
-      case 'boolean': type = 'bool';   break;
-      case 'number':  type = 'number'; break;
-      case 'object':  type = 'json';   break;
-    }
-    return new Promise(function(resolve) {
-      var resp = document.getElementById('V8WebAppEventResponseForwarder');
-      var handler = function() {
-        if (resp.getAttribute('v8uuid') === uuid) {
-          resp.removeEventListener('click', handler);
-          var val = resp.value;
-          resp.value = '';
-          resolve({
-            text: function() { return val; },
-            json: function() { return JSON.parse(val); },
-            blob: function() { return val; }
-          });
-        }
-      };
-      resp.addEventListener('click', handler);
-
-      var req = document.getElementById('V8WebAppEventRequestForwarder');
-      req.setAttribute('v8eventname', eventName);
-      req.setAttribute('v8uuid', uuid);
-      req.setAttribute('v8type', type);
-      req.value = JSON.stringify(value !== undefined ? value : null);
-      req.click();
-      req.value = '';
-    });
-  },
-
-  send: function(eventName, value) {
-    var btn = document.getElementById('V8WebAppInboxForwarder');
-    btn.setAttribute('eventName', eventName);
-    btn.value = JSON.stringify(value !== undefined ? value : null);
-    btn.click();
-  },
-
-  sendResponse: function(uuid, value) {
-    var btn = document.getElementById('V8WebAppEventResponseForwarder');
-    btn.setAttribute('v8uuid', uuid);
-    btn.value = value;
-    btn.click();
+function installV8Proxy() {
+  const mk = (id) => {
+    const b = document.createElement('button')
+    b.id = id
+    b.style.display = 'none'
+    document.body.appendChild(b)
+    return b
   }
-};
+  mk('V8WebAppEventRequestForwarder')
+  mk('V8WebAppEventResponseForwarder')
+  mk('V8WebAppInboxForwarder')
 
-ReactDOM.createRoot(document.getElementById('root')).render(<TaskTable />);
+  window.V8Proxy = {
+    fetch(eventName, value) {
+      const uuid = String(Math.floor(Math.random() * 1e6))
+      const type = { string: 'string', boolean: 'bool', number: 'number', object: 'json' }[typeof value] || 'undefined'
+      return new Promise((resolve) => {
+        const resp = document.getElementById('V8WebAppEventResponseForwarder')
+        const handler = () => {
+          if (resp.getAttribute('v8uuid') !== uuid) return
+          resp.removeEventListener('click', handler)
+          const val = resp.value
+          resp.value = ''
+          resolve({ text: () => val, json: () => JSON.parse(val), blob: () => val })
+        }
+        resp.addEventListener('click', handler)
+        const req = document.getElementById('V8WebAppEventRequestForwarder')
+        req.setAttribute('v8eventname', eventName)
+        req.setAttribute('v8uuid', uuid)
+        req.setAttribute('v8type', type)
+        req.value = JSON.stringify(value !== undefined ? value : null)
+        req.click()
+        req.value = ''
+      })
+    },
+    send(eventName, value) {
+      const btn = document.getElementById('V8WebAppInboxForwarder')
+      btn.setAttribute('eventName', eventName)
+      btn.value = JSON.stringify(value !== undefined ? value : null)
+      btn.click()
+    },
+    sendResponse(uuid, value) {
+      const btn = document.getElementById('V8WebAppEventResponseForwarder')
+      btn.setAttribute('v8uuid', uuid)
+      btn.value = value
+      btn.click()
+    },
+  }
+}

@@ -1,16 +1,40 @@
-# React + Vite
+# Рабочий стол куратора v2 — прототип
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Запуск в VS Code без 1С:
 
-Currently, two official plugins are available:
+```
+npm install
+npm run dev
+```
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Транспорт выбирается автоматически в `src/transport/index.js`:
+нет `window.V8Proxy` → моки, есть → реальные вызовы. Больше нигде
+про 1С не знают.
 
-## React Compiler
+## Что где
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+| Путь | Зачем |
+|---|---|
+| `src/transport/` | единственная точка выхода наружу, `call(event, payload)` |
+| `src/mock/fixtures.js` | тестовые контрагенты и задачи разных типов |
+| `src/taskPanes/registry.js` | реестр панелей по `task.type` |
+| `src/hooks/useDesk.js` | всё состояние стола |
 
-## Expanding the ESLint configuration
+## Переходы между задачами
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Их три, и они намеренно разные:
+
+- **«Получить задачу»** — следующий контрагент (`GetNextTask`);
+- **клик в «Другие задачи по клиенту»** — другая задача того же
+  контрагента (`SelectTask`);
+- **кнопки на карточке** — действие по задаче (`TaskAction`),
+  карточку к другому контрагенту **не** двигают.
+
+## Добавить тип задачи
+
+1. Компонент в `src/taskPanes/`, принимает `{ task, client }`,
+   рисует только содержательную часть.
+2. Строка в `PANES` в `registry.js`.
+
+Всё. Шапка, блок КЛ и кнопки — общие. Неизвестный тип отдаётся
+в `DefaultPane` и экран не ломает.
